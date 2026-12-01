@@ -53,7 +53,9 @@ criar repositórios).
 - banco com as regras do campeonato mais o modo livre (`supabase/schema.sql`);
 - jogo apontando para o banco novo, mostrando "Modo livre" na tela inicial, no placar e
   durante a partida, e escondendo os rótulos de categoria enquanto não há campeonato;
-- novo projeto na Vercel, ligado ao repositório.
+- novo projeto na Vercel (`raquetes-e-raquetadas`), ligado ao repositório e publicado a
+  partir da pasta `web/`. A primeira publicação saiu como prévia; um envio para a `main`
+  gerou a publicação oficial no link público.
 
 **Verificação:**
 - 36 cenários simulados, 10 deles novos para o modo livre: tela inicial, rótulos,
