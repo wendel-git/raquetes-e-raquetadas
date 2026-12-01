@@ -1,0 +1,14 @@
+{
+  "name": "raquetes-e-raquetadas",
+  "version": "1.0.0",
+  "description": "Raquetes e Raquetadas: Pong no navegador com placar compartilhado (e versão de terminal).",
+  "main": "pong.js",
+  "scripts": {
+    "start": "node pong.js",
+    "start:ascii": "node pong.js --ascii"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}

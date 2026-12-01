@@ -1,0 +1,75 @@
+# 📜 Histórico do projeto · Raquetes e Raquetadas
+
+Registro do que foi feito neste projeto: o que foi pedido, o que foi decidido e como
+cada mudança foi verificada. O projeto é desenvolvido em conversa com o **Claude (IA da
+Anthropic)**, com o autor dirigindo as decisões. Horários no fuso de Manaus.
+
+**Como manter:** cada alteração nova ganha uma entrada no fim da linha do tempo.
+
+**Antes deste repositório:** o jogo nasceu como **Pong Family Champ**. Toda a história
+até o fim do período de teste (do primeiro pedido até a premiação da campeã, Fabiana)
+está em [`wendel-git/pong-family-champ` → HISTORICO.md](https://github.com/wendel-git/pong-family-champ/blob/main/HISTORICO.md).
+Aquele projeto fica guardado como estava.
+
+---
+
+## 📍 Estado atual
+
+| Item | Situação |
+|---|---|
+| Jogo | https://raquetes-e-raquetadas.vercel.app (público, sem login) |
+| Código | GitHub `wendel-git/raquetes-e-raquetadas`, branch `main` |
+| Publicação | Vercel, projeto `raquetes-e-raquetadas` (time NeuraLab). Cada envio para a `main` publica sozinho |
+| Banco | Supabase, projeto `raquetes-e-raquetadas` (São Paulo), separado do banco do Pong Family Champ |
+| Modo | **Modo livre**: nenhum campeonato programado |
+
+---
+
+## 🗓 Linha do tempo
+
+### Fase 1 · Novo nome e modo livre (30/11, ~22h)
+**Pedido do autor:**
+- republicar o jogo como **"Raquetes e Raquetadas"**;
+- deixar o jogo **livre** até que ele programe um novo campeonato com o novo nome;
+- criar outro repositório se fosse preciso;
+- manter a premiação e os registros do Pong Family Champ como estavam.
+
+**Decisões:**
+- **Projeto separado em tudo:** repositório, site e banco novos. Assim o campeonato
+  antigo e a página da campeã ficam intactos, e o novo começa do zero.
+- **O link antigo continua no ar**, com o mesmo jogo e a página da campeã. O autor tinha
+  acabado de mandá-lo para os amigos.
+- **Nova regra de modo livre:** sem datas de campeonato, todas as partidas são gravadas
+  e nenhuma conta para campeonato, sem limite diário. No Pong Family Champ, "sem datas"
+  significava o contrário (contava todo dia), por isso a regra foi trocada aqui.
+- **Nome do campeonato configurável** (`championship_name`), para o próximo campeonato
+  aparecer com o nome escolhido pelo autor.
+
+**Feito pelo autor:** criou o repositório no GitHub (as ferramentas da IA não podem
+criar repositórios).
+
+**Feito pela IA:**
+- projeto Supabase `raquetes-e-raquetadas`, criado no plano gratuito;
+- banco com as regras do campeonato mais o modo livre (`supabase/schema.sql`);
+- jogo apontando para o banco novo, mostrando "Modo livre" na tela inicial, no placar e
+  durante a partida, e escondendo os rótulos de categoria enquanto não há campeonato;
+- novo projeto na Vercel, ligado ao repositório.
+
+**Verificação:**
+- 36 cenários simulados, 10 deles novos para o modo livre: tela inicial, rótulos,
+  ausência de limite diário, ranking sem mudar e telas de fim de partida;
+- banco real, com os testes desfeitos no fim: no modo livre, 7 partidas de Médio
+  seguidas foram aceitas sem contar; com campeonato programado, a partida contou e
+  entrou no ranking.
+
+**Erro da IA pego no teste:** a primeira tentativa do teste com campeonato usou a data
+do servidor (UTC, já 01/12) em vez da de Manaus (30/11), e a partida "não contou". Era
+erro do teste, não do jogo; refeito com a data de Manaus, passou.
+
+---
+
+## ⏭ Pendências
+
+- Programar o novo campeonato quando o autor decidir o nome e as datas.
+- Ideias herdadas do teste anterior: controle por toque (celular), ajuste do Difícil e
+  validação de nomes.
