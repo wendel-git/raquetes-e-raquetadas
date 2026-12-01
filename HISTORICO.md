@@ -68,6 +68,35 @@ criar repositórios).
 do servidor (UTC, já 01/12) em vez da de Manaus (30/11), e a partida "não contou". Era
 erro do teste, não do jogo; refeito com a data de Manaus, passou.
 
+### Fase 2 · Fluidez do jogo (30/11, ~22h15)
+**Pedido do autor:** "melhore a fluidez do jogo".
+
+**O que a IA achou no código:**
+- a física andava no ritmo de cada quadro da tela: se um quadro atrasava, a bola dava
+  um salto ou ficava em câmera lenta, e o jogo variava conforme a tela (60 Hz, 144 Hz);
+- ao trocar de direção rápido (soltar ↓ ainda segurando ↑), a raquete parava;
+- se a tecla fosse solta com o foco no campo de nome, ou a janela perdesse o foco, a
+  raquete podia continuar andando sozinha;
+- em velocidade alta a bola parecia "pular" pela tela.
+
+**Feito pela IA:**
+- **física em passo fixo**, 120 vezes por segundo, com o desenho interpolado entre dois
+  passos: o movimento é igual em qualquer tela e um engasgo de até 0,25 s é recuperado
+  sem câmera lenta;
+- **teclas seguradas em ordem**: vale a última apertada; soltar uma não para a raquete
+  se a outra continua apertada; no 2 Jogadores, cada um controla a sua sem interferir;
+- **rastro discreto da bola**, que ajuda o olho a acompanhar quando ela acelera;
+- **pausa automática** ao trocar de aba ou de janela, soltando as teclas;
+- canvas configurado para desenhar com menos atraso (`alpha:false`, `desynchronized`).
+- Regras, velocidades, dificuldades e placar **não mudaram**.
+
+**Verificação:**
+- 50 cenários simulados (os 36 anteriores e 14 novos de fluidez), todos passando. Os
+  novos incluem a mesma posição da bola em 60 Hz, 144 Hz e com um engasgo de 200 ms, a
+  troca rápida de direção, as duas raquetes ao mesmo tempo e a pausa automática;
+- jogo aberto num navegador real (Chromium): 60 quadros por segundo, sem erros, rastro
+  visível atrás da bola.
+
 ---
 
 ## ⏭ Pendências

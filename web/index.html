@@ -46,7 +46,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 'use strict';
-const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+// alpha:false e desynchronized deixam o navegador desenhar mais rápido (menos atraso na tela).
+const cv=document.getElementById('c'), ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const COLOR={bg:'#000',fg:'#f2f2f2',green:'#39d353',blue:'#4a9eff',dim:'#5a5a5a'};
 const CFG={WIN:10,BASEV:0.42,PSPEED:1.15,COUNT:3,MAXANG:0.9,PW:10,SPEED_INTERVAL:7,SPEED_MULT:1.5,MAXF:6};
 const DIFFS=[
@@ -193,7 +194,17 @@ setInterval(()=>{ if(state==='menu') loadRanking(); }, 10000);
 let W=0,H=0,fieldTop=40,fieldBottom=0,fieldH=0;
 const p1={y:0,h:60,x:24,dir:0,name:'Jogador'};
 const p2={y:0,h:60,x:0,dir:0,name:'Computador'};
-const ball={x:0,y:0,vx:0,vy:0,angle:0,dirSign:1,factor:1};
+const ball={x:0,y:0,vx:0,vy:0,angle:0,dirSign:1,factor:1,px:0,py:0};
+// Física em passo fixo (120 vezes por segundo) e desenho interpolado entre dois passos:
+// o movimento fica igual em qualquer tela (60 Hz, 144 Hz) e não dá saltos se um quadro atrasar.
+const STEP=1/120;
+let stepAcc=0, alpha=1;
+const trail=[];   // últimas posições da bola, para o rastro
+const TRAIL_LEN=9;
+const lerp=(a,b,t)=>a+(b-a)*t;
+// Teclas de movimento seguradas, na ordem em que foram apertadas: vale a mais recente.
+const MOVE_KEYS=['w','s','arrowup','arrowdown'];
+const heldKeys=[];
 let state='menu', menuStage='mode', modeIdx=0, paused=false, menuIdx=1, diffIdx=1, endIdx=0, showBoard=false;
 // Últimos nomes usados ficam lembrados neste navegador (só uma conveniência).
 let nameBuf=['',''];
@@ -213,7 +224,20 @@ function resize(){
   clampPaddle(p1); clampPaddle(p2);
 }
 function clampPaddle(p){ p.y=clamp(p.y,fieldTop,fieldBottom-p.h); }
-function resetPaddles(){ const y=fieldTop+(fieldH-p1.h)/2; p1.y=y; p2.y=y; p1.dir=0; p2.dir=0; }
+function resetPaddles(){ const y=fieldTop+(fieldH-p1.h)/2; p1.y=y; p2.y=y; p1.py=y; p2.py=y; syncDirs(); }
+function lastDir(up,down){
+  for(let i=heldKeys.length-1;i>=0;i--){ if(up.includes(heldKeys[i])) return -1; if(down.includes(heldKeys[i])) return 1; }
+  return 0;
+}
+// Recalcula a direção das raquetes a partir das teclas seguradas. Assim, soltar uma tecla
+// enquanto a outra continua apertada não para a raquete.
+function syncDirs(){
+  if(modeIdx===0){ p1.dir=lastDir(['w','arrowup'],['s','arrowdown']); p2.dir=0; }
+  else { p1.dir=lastDir(['w'],['s']); p2.dir=lastDir(['arrowup'],['arrowdown']); }
+}
+function pressMove(k){ if(!heldKeys.includes(k)) heldKeys.push(k); syncDirs(); }
+function releaseMove(k){ const i=heldKeys.indexOf(k); if(i>=0){ heldKeys.splice(i,1); syncDirs(); } }
+function releaseAll(){ heldKeys.length=0; syncDirs(); }
 
 function applyVel(){
   const speed=fieldH*CFG.BASEV*ball.factor;
@@ -223,6 +247,7 @@ function applyVel(){
 function resetBall(dirSign){
   ball.x=W/2; ball.y=fieldTop+fieldH/2; ball.factor=1; ball.dirSign=dirSign;
   ball.angle=(Math.random()*2-1)*0.4; applyVel();
+  ball.px=ball.x; ball.py=ball.y; trail.length=0;   // sem "risco" atravessando a tela no saque
 }
 function startMatch(){
   if(modeIdx===0){ diffIdx=menuIdx; p1.name=nameBuf[0]; p2.name=COMPUTER; }
@@ -480,10 +505,26 @@ function drawMatch(){
   ctx.beginPath(); ctx.moveTo(0,fieldBottom+6); ctx.lineTo(W,fieldBottom+6); ctx.stroke();
   ctx.setLineDash([6,10]); ctx.beginPath(); ctx.moveTo(W/2,fieldTop); ctx.lineTo(W/2,fieldBottom); ctx.stroke();
   ctx.setLineDash([]); ctx.globalAlpha=1;
+  // posições desenhadas entre o passo anterior e o atual da física
+  const t=paused?1:alpha;
+  const y1=lerp(p1.py??p1.y,p1.y,t), y2=lerp(p2.py??p2.y,p2.y,t);
+  const bx=lerp(ball.px,ball.x,t), by=lerp(ball.py,ball.y,t);
   ctx.fillStyle=COLOR.fg;
-  ctx.fillRect(p1.x,p1.y,CFG.PW,p1.h);
-  ctx.fillRect(p2.x,p2.y,CFG.PW,p2.h);
-  ctx.beginPath(); ctx.arc(ball.x,ball.y,7,0,Math.PI*2); ctx.fill();
+  ctx.fillRect(p1.x,y1,CFG.PW,p1.h);
+  ctx.fillRect(p2.x,y2,CFG.PW,p2.h);
+  // rastro da bola: ajuda o olho a acompanhar quando ela está rápida
+  if(state==='playing' && trail.length>1){
+    ctx.strokeStyle=COLOR.fg; ctx.lineCap='round';
+    for(let i=1;i<trail.length;i++){
+      const k=i/trail.length;
+      ctx.globalAlpha=0.28*k; ctx.lineWidth=14*k;
+      ctx.beginPath(); ctx.moveTo(trail[i-1].x,trail[i-1].y);
+      const nx=i===trail.length-1?bx:trail[i].x, ny=i===trail.length-1?by:trail[i].y;
+      ctx.lineTo(nx,ny); ctx.stroke();
+    }
+    ctx.globalAlpha=1; ctx.lineCap='butt'; ctx.lineWidth=1;
+  }
+  ctx.beginPath(); ctx.arc(bx,by,7,0,Math.PI*2); ctx.fill();
   if(paused) overlay(['PAUSADO','','P continuar · R reiniciar · Q menu']);
   else if(state==='countdown'){
     text(Math.max(1,Math.ceil(countdown)).toString(),W/2,fieldTop+fieldH/2-20,COLOR.fg,48,'center');
@@ -594,16 +635,12 @@ name2Input.addEventListener('keydown',e=>{
 function onKey(e,down){
   // Enquanto o campo de nomes está em foco, deixa o navegador cuidar da digitação
   // normalmente (inclusive teclado virtual do celular) e ignora os atalhos do jogo.
+  const k=(e.key||'').toLowerCase();
+  // soltar uma tecla sempre libera a raquete, mesmo com o foco no campo de nome
+  if(!down){ releaseMove(k); return; }
   if(document.activeElement===name1Input || document.activeElement===name2Input) return;
-  const k=e.key.toLowerCase();
   if(['arrowup','arrowdown',' ','tab'].includes(k)) e.preventDefault();
-  if(!down){
-    if((k==='arrowup'||k==='w') && p1.dir===-1 && !(modeIdx===1 && k.startsWith('arrow'))) p1.dir=0;
-    if((k==='arrowdown'||k==='s') && p1.dir===1 && !(modeIdx===1 && k.startsWith('arrow'))) p1.dir=0;
-    if(modeIdx===1 && k==='arrowup' && p2.dir===-1) p2.dir=0;
-    if(modeIdx===1 && k==='arrowdown' && p2.dir===1) p2.dir=0;
-    return;
-  }
+  if(MOVE_KEYS.includes(k)) pressMove(k);
   ensureAudio();
   if(k==='m'){ soundOn=!soundOn; if(soundOn) SND.tick(); return; }
   if(state==='menu' && showBoard){
@@ -626,13 +663,7 @@ function onKey(e,down){
       else if(k==='q') menuStage='mode';
     }
   } else if(state==='countdown'||state==='playing'){
-    if(modeIdx===0){
-      if(k==='arrowup'||k==='w') p1.dir=-1;
-      else if(k==='arrowdown'||k==='s') p1.dir=1;
-    } else {
-      if(k==='w') p1.dir=-1; else if(k==='s') p1.dir=1;
-      if(k==='arrowup') p2.dir=-1; else if(k==='arrowdown') p2.dir=1;
-    }
+    // o movimento das raquetes vem das teclas seguradas (pressMove/syncDirs)
     if(k==='p') paused=!paused;
     else if(k==='r') startMatch();
     else if(k==='q'){ state='menu'; menuStage='mode'; paused=false; }
@@ -648,13 +679,27 @@ window.addEventListener('keydown',e=>onKey(e,true));
 window.addEventListener('keyup',e=>onKey(e,false));
 window.addEventListener('resize',()=>{ resize(); resetPaddles(); });
 cv.addEventListener('pointerdown',()=>ensureAudio());
+// Ao trocar de aba ou de janela: solta as teclas (senão a raquete fica andando sozinha)
+// e pausa a partida em andamento, para ninguém perder ponto sem ver.
+function autoPause(){ releaseAll(); if(state==='playing') paused=true; }
+window.addEventListener('blur',autoPause);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) autoPause(); });
 
 // ---------- Loop ----------
 resize(); resetPaddles();
 let last=performance.now();
+function physicsStep(){
+  ball.px=ball.x; ball.py=ball.y; p1.py=p1.y; p2.py=p2.y;
+  update(STEP);
+  if(state==='playing' && !paused){ trail.push({x:ball.x,y:ball.y}); if(trail.length>TRAIL_LEN) trail.shift(); }
+}
 function frame(now){
-  const dt=Math.min((now-last)/1000,0.05); last=now;
-  update(dt); draw();
+  // até 0,25 s de atraso é recuperado; mais que isso (aba em segundo plano) é descartado
+  const dt=Math.min((now-last)/1000,0.25); last=now;
+  stepAcc+=dt;
+  while(stepAcc>=STEP){ physicsStep(); stepAcc-=STEP; }
+  alpha=stepAcc/STEP;
+  draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
